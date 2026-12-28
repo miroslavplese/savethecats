@@ -61,6 +61,15 @@ h1 { font-family: 'Fredoka', 'Trebuchet MS', sans-serif; font-weight: 500; font-
 .hazard { position: absolute; top: 62px; left: 21px; right: 21px; background: #3d2438; color: #ffedbc; padding: 10px 14px; border-radius: 9px; text-align: center; font-size: 12px; box-shadow: 0 3px 12px #35233655; pointer-events: none; }
 .hazard-track { height: 4px; background: #765268; border-radius: 5px; margin-top: 6px; overflow: hidden; }
 .hazard-track i { height: 100%; display: block; background: #ffb878; }
+.saved-toast { position: absolute; z-index: 5; top: 22%; left: 50%; transform: translateX(-50%); max-width: calc(100% - 32px); padding: 10px 22px 12px; border-radius: 18px; background: #f5fafc; border: 3px solid #397052; box-shadow: 0 6px 0 #2a5a40, 0 12px 30px #1d3a2c55; color: #2a5a40; font-family: 'Fredoka', 'Trebuchet MS', sans-serif; font-size: clamp(24px, 7vw, 34px); font-weight: 600; text-align: center; white-space: nowrap; pointer-events: none; }
+.saved-toast.flash { animation: saved-flash 1.9s ease-out forwards; }
+@keyframes saved-flash {
+  0% { opacity: 0; transform: translateX(-50%) scale(.6); }
+  14% { opacity: 1; transform: translateX(-50%) scale(1.12); }
+  24% { transform: translateX(-50%) scale(1); }
+  78% { opacity: 1; }
+  100% { opacity: 0; transform: translateX(-50%) translateY(-14px); }
+}
 .game-footer { padding: 8px 12px 6px; }
 #message { font-size: 11px; line-height: 1.45; min-height: 32px; margin: 0 0 6px; color: #546f66; text-align: center; }
 .controls { display: flex; gap: 10px; }
@@ -68,7 +77,6 @@ h1 { font-family: 'Fredoka', 'Trebuchet MS', sans-serif; font-weight: 500; font-
 .power-button { flex: 1; background: #e8ede0; color: #526649; }
 .power-button:disabled { opacity: .65; }
 .grip-button { flex: 1.05; background: var(--teal); color: white; position: relative; overflow: hidden; user-select: none; touch-action: none; }
-.grip-button small { display: block; font-size: 9px; opacity: .8; font-weight: 600; }
 .grip-button i { position: absolute; bottom: 0; left: 0; height: 3px; background: #a6dcce; }
 .grip-button.holding { background: #285d6a; box-shadow: inset 0 0 0 3px #a6dcce; }
 .grip-button:disabled { opacity: .5; }
@@ -82,7 +90,7 @@ h1 { font-family: 'Fredoka', 'Trebuchet MS', sans-serif; font-weight: 500; font-
 .intro-cat { width: 38px; height: 38px; margin: 8px auto 10px; color: #a7825b; }
 .intro-cat svg { width: 100%; height: 100%; }
 .selection h2, .dialog h2 { font-family: 'Fredoka', 'Trebuchet MS', sans-serif; font-size: 36px; font-weight: 500; line-height: 1.04; letter-spacing: -.6px; margin: 5px 0 10px; }
-.selection .intro { font-size: 12px; color: #60796d; margin: 0 0 20px; }
+.selection #start { margin-top: 18px; }
 .member-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; align-items: stretch; }
 .member-card { --portrait-field: #b7cbd4; background: var(--portrait-field); border: 2px solid transparent; padding: 5px 0 8px; border-radius: 9px; color: #2d3d3a; display: flex; flex-direction: column; align-items: center; min-width: 0; transition: border-color .15s; overflow: hidden; }
 .member-card[data-member="mason"] { --portrait-field: #ccd0b3; }
@@ -92,27 +100,22 @@ h1 { font-family: 'Fredoka', 'Trebuchet MS', sans-serif; font-weight: 500; font-
 .member-card img { width: 100%; height: 90px; object-fit: contain; }
 .member-card strong { font-size: 12px; }
 .member-card span { font-size: 8px; margin-top: 3px; color: #3c5149; }
-.member-detail { min-height: 108px; text-align: left; font-size: 11px; line-height: 1.6; margin: 13px 0 8px; padding: 11px 12px; background: #f5fafc; border-radius: 10px; }
-.member-detail p { margin: 0 0 6px; }
-.member-detail p:last-child { margin-bottom: 0; color: #7c655b; }
-.member-detail strong { display: block; font-size: 10px; }
-.seed-row { display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; font-size: 10px; text-align: left; align-items: center; margin: 12px 0 16px; }
-.seed-row label { font-weight: 900; }
-.seed-row input { min-width: 0; border: 1px solid #bdcec5; background: transparent; padding: 7px 10px; border-radius: 8px; font-size: 11px; color: #456b6b; }
-.seed-row span { grid-column: 2; color: #70877b; font-size: 9px; }
+.member-detail { display: grid; gap: 8px; margin-top: 12px; padding: 11px 13px; text-align: left; background: #f5fafc; border-radius: 10px; font-size: 13px; line-height: 1.35; color: #3c5149; }
+.member-detail p { margin: 0; display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 9px; align-items: start; }
+.trait-marker { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; color: #fff; font-size: 17px; font-weight: 900; line-height: 1; }
+.trait-marker.plus { background: #397052; }
+.trait-marker.minus { background: #b53e49; }
 .primary-button { border: none; background: var(--red); color: white; font-size: 14px; font-weight: 900; border-radius: 12px; width: 100%; min-height: 46px; padding: 11px 16px; box-shadow: 0 3px 0 #b73d48; }
 .primary-button:hover { background: #c84953; }
-.selection-note { font-size: 9px; color: #6e8478; margin: 12px 0 0; }
 .dialog { text-align: center; width: 100%; max-width: 330px; background: var(--paper); padding: 26px 23px; border-radius: 20px; box-shadow: 0 10px 40px #39705215; }
 .dialog h2 { font-size: 30px; margin: 12px 0; }
 .dialog p { font-size: 12px; line-height: 1.7; color: #60776d; margin-bottom: 22px; }
-.dialog .soft-label { font-size: 11px; color: var(--teal); font-weight: 800; margin: 0; }
 .secondary-button { width: 100%; border: 1px solid #bbcec4; background: #eaf1ec; padding: 12px; border-radius: 12px; font-size: 12px; font-weight: 800; margin-top: 12px; color: #496659; }
 .text-button { border: none; background: transparent; color: #60776d; font-size: 11px; margin-top: 16px; min-height: 34px; }
-.celebration-cats { display: flex; gap: 8px; justify-content: center; color: #b78556; margin: 0 auto 18px; }
+.celebration-cats { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; color: #b78556; margin: 0 auto 18px; }
 .celebration-cats svg { width: 38px; height: 38px; }
-.celebration-cats svg:nth-child(2) { color: #929ca5; transform: translateY(-8px); }
-.seed-stamp { display: block; font-size: 9px; color: #74897e; margin-top: 17px; overflow-wrap: anywhere; }
+.celebration-cats svg:nth-child(3n + 2) { color: #929ca5; transform: translateY(-8px); }
+.celebration-cats svg:nth-child(3n) { color: #d69966; }
 .result-score { display: grid; gap: 4px; color: #294940; padding: 3px 0 14px; }
 .result-score strong { font-size: 25px; line-height: 1; font-variant-numeric: tabular-nums; }
 .result-score span, .dialog .storage-note { font-size: 10px; }
@@ -126,40 +129,50 @@ h1 { font-family: 'Fredoka', 'Trebuchet MS', sans-serif; font-weight: 500; font-
 @media (min-width: 800px) and (max-height: 1000px) {
   .game-frame { width: min(420px, calc((100dvh - 287px) * .6)); min-width: 240px; }
   .selection h2 { font-size: 30px; }
-  .selection .intro { margin-bottom: 12px; }
   .member-card img { height: 70px; }
-  .member-detail { min-height: 95px; margin-top: 10px; }
   .intro-cat { margin: 0 auto 5px; height: 27px; }
-  .seed-row { margin: 9px 0 11px; }
 }
 @media (max-width: 1080px) { .side-guide { display: none; } }
 @media (max-width: 760px) {
   .shell { display: block; padding: 0; min-height: 100dvh; background: var(--paper); }
   .side-story, .side-guide { display: none; }
   .game-frame { margin: 0 auto; width: min(100%, 420px); border: 0; border-radius: 0; box-shadow: none; }
-  .game-header { padding-top: max(7px, env(safe-area-inset-top)); }
   .playfield { border-radius: 0; }
-  .game-footer { padding-bottom: max(6px, env(safe-area-inset-bottom)); }
 }
-@media (max-width: 760px) and (max-height: 880px) {
-  .game-frame { width: min(100%, calc((100dvh - 247px) * .6)); min-width: 200px; }
-  .selection-overlay { padding: 10px 13px; }
-  .intro-cat { height: 25px; margin: 0 auto 5px; }
-  .selection h2 { font-size: 27px; margin: 2px 0 7px; }
-  .selection .intro { margin-bottom: 10px; font-size: 11px; }
-  .member-grid { gap: 5px; }
-  .member-card img { height: 67px; }
-  .member-card strong { font-size: 11px; }
-  .member-detail { min-height: 92px; font-size: 10px; margin-top: 10px; padding: 8px 10px; }
-  .seed-row { margin: 8px 0 10px; }
-  .primary-button { font-size: 12px; min-height: 43px; }
-  .selection-note { margin-top: 9px; font-size: 8px; }
-}
-@media (max-height: 640px) and (max-width: 760px) {
-  .level-bar { gap: 4px; padding-inline: 6px; }
-  .level-time { min-width: 54px; padding-inline: 4px; }
-  .level-time strong { font-size: 20px; }
-  .rescue-count { padding-inline: 4px; gap: 2px; }
-  .rescue-count svg { width: 12px; height: 12px; }
+@media (max-width: 760px) and (orientation: portrait) {
+  .game-frame {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100dvh;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  .game-frame > :not(.playfield) { flex-shrink: 0; }
+  .game-header { height: auto; padding: 2px 12px; }
+  .brand span { font-size: 13px; }
+  .icon-button { width: 44px; min-height: 44px; }
+  .level-bar { grid-template-columns: minmax(0, 1fr) auto auto auto; padding: 4px 10px 8px; gap: 6px; font-size: 14px; }
+  .level-bar small { font-size: 11px; }
+  .rescue-count { font-size: 13px; padding-inline: 6px; }
+  .level-time strong { font-size: 28px; }
+  .score-board, .score-board b { font-size: 12px; }
+  .playfield { flex: 1; min-height: 0; aspect-ratio: auto; }
+  .hazard { top: 12px; font-size: 14px; }
+  .game-footer { padding: 5px 10px 0; }
+  #message { font-size: 13px; line-height: 1.2; min-height: 2.4em; margin-bottom: 4px; }
+  .controls button { min-height: 48px; font-size: 16px; }
+  .footer-meta { font-size: 12px; }
+  .footer-meta { gap: 2px; padding: 0; }
+  .footer-meta button, .footer-meta a { font-size: 12px; min-height: 44px; padding-inline: 5px; }
+  .game-frame:has(.selection-overlay:not([hidden])) > :is(.game-header, .level-bar, .game-footer) { display: none; }
+  .selection-overlay { padding: 12px; }
+  .selection { max-width: 520px; }
+  .member-card strong, .member-detail, .dialog p { font-size: 15px; }
+  .member-card img { height: clamp(68px, 13dvh, 100px); }
+  .member-card span, .result-score span, .dialog .storage-note { font-size: 12px; }
+  .primary-button, .secondary-button, .text-button { font-size: 16px; }
+  .text-button { min-height: 44px; }
+  .overlay { align-items: flex-start; }
+  .dialog { margin-block: auto; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }

@@ -14,7 +14,7 @@ let scene: RescueScene | undefined;
 const targets = new Map<number, { button: HTMLButtonElement; branch: Branch }>();
 let overlayOpen = true;
 let selectionOpen = true;
-let runSeed = '';
+const runSeed = 'seaside-encore';
 let best: BestScore | undefined;
 let storageUnavailable = false;
 try { best = readBest(window.localStorage) } catch (error) {
@@ -27,15 +27,14 @@ const treeIcon = `<svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path 
 app.innerHTML = `
   <main class="shell">
     <aside class="side-story">
-      <a class="wordmark" href="./">trueblood<span>Save the cats</span></a>
-      <h1>Big tree.<br>Little paws.<br>Four brothers.</h1>
-      <p>A seaside rescue adventure.<br>Pick your brother. Find your rhythm.<br>Bring the whole cat crew home.</p>
+      <a class="wordmark" href="./">Save The Cats</a>
+      <h1>Big tree.<br>Little paws.<br>Four members.</h1>
       <div class="side-cats">${catIcon}${catIcon}${catIcon}</div>
       <p class="fan-note">An unofficial, fan-made tribute.<br>Original artwork and licensed audio.</p>
     </aside>
     <section class="game-frame" aria-label="Save the cats game">
       <header class="game-header">
-        <div class="brand">trueblood <span>Save the cats</span></div>
+        <div class="brand">Save The Cats</div>
         <button id="pause" class="icon-button" aria-label="Pause game" disabled>Ⅱ</button>
       </header>
       <div class="level-bar">
@@ -48,13 +47,14 @@ app.innerHTML = `
         <div id="phaser" role="img" aria-label="A tall seaside tree. Climb the labeled branches to reach the cats."></div>
         <div id="targets" aria-label="Reachable branches"></div>
         <div id="hazard" class="hazard" hidden><b id="hazard-label"></b><div class="hazard-track"><i id="hazard-progress"></i></div></div>
+        <div id="saved-toast" class="saved-toast" aria-hidden="true" hidden></div>
         <div id="overlay" class="overlay"></div>
       </div>
       <div class="game-footer">
-        <p id="message" role="status" aria-live="polite">Choose a brother. The cats are counting on you.</p>
+        <p id="message" role="status" aria-live="polite"></p>
         <div class="controls">
           <button id="power" class="power-button" disabled>Light &amp; speedy</button>
-          <button id="grip" class="grip-button" disabled><span>Hold Grip</span><small>Stay steady</small><i id="stamina"></i></button>
+          <button id="grip" class="grip-button" disabled>Hold Grip<i id="stamina"></i></button>
         </div>
         <div class="footer-meta"><span id="member-label">Ethan · Bass</span><button id="sound" aria-pressed="true">Sound on</button><button id="music" aria-pressed="false">Music off</button><a href="${import.meta.env.BASE_URL}audio/credits.txt" target="_blank" rel="noopener">Credits</a></div>
       </div>
@@ -72,6 +72,7 @@ function setMessage(message: string): void {
 }
 function openOverlay(html: string, className = ''): void {
   overlayOpen = true;
+  element('saved-toast').hidden = true;
   scene?.setPaused(true);
   element('overlay').hidden = false;
   element('overlay').className = `overlay ${className}`;
@@ -94,19 +95,15 @@ function showSelection(): void {
   selectionOpen = true;
   openOverlay(`
     <div class="selection">
-      <div class="intro-cat">${catIcon}</div><h2>The cats need<br>an encore.</h2>
-      <p class="intro">Choose your Trueblood brother.</p>
+      <div class="intro-cat">${catIcon}</div><h2>Choose a member</h2>
       <div class="member-grid">${MEMBERS.map(m => `<button class="member-card ${m.id === selected.id ? 'selected' : ''}" data-member="${m.id}" aria-pressed="${m.id === selected.id}">
         <img src="${portrait(m)}" alt="${m.description}" /><strong>${m.name}</strong><span>${m.role.split(' · ')[0]}</span></button>`).join('')}</div>
-      <div id="member-detail" class="member-detail"></div>
-      <div class="seed-row"><label for="seed">Tree seed</label><input id="seed" maxlength="40" value="seaside-encore" autocomplete="off" spellcheck="false" aria-describedby="seed-help"/><span id="seed-help">Same seed, same branches.</span></div>
+      <div id="member-detail" class="member-detail" aria-live="polite"></div>
       <button id="start" class="primary-button">Let’s save some cats</button>
-      <p class="selection-note">Five timed climbs. No limit on retries.</p>
     </div>`, 'selection-overlay');
   element('score').textContent = '0';
   element('time-left').textContent = '–:––';
   element('timer').classList.remove('urgent');
-  updateMemberDetail();
   element('overlay').querySelectorAll<HTMLButtonElement>('[data-member]').forEach(b => b.addEventListener('click', () => {
     selected = MEMBERS.find(m => m.id === b.dataset.member)!;
     element('overlay').querySelectorAll<HTMLButtonElement>('[data-member]').forEach(card => {
@@ -115,10 +112,11 @@ function showSelection(): void {
     });
     updateMemberDetail();
   }));
+  updateMemberDetail();
   button('start').addEventListener('click', () => startGame());
 }
 function updateMemberDetail(): void {
-  element('member-detail').innerHTML = `<p><strong>${selected.name}’s edge</strong> ${selected.strength}</p><p><strong>Watch out</strong> ${selected.weakness}</p>`;
+  element('member-detail').innerHTML = `<p><span class="trait-marker plus" aria-hidden="true">+</span><span class="sr-only">Strength: </span>${selected.strength}</p><p><span class="trait-marker minus" aria-hidden="true">−</span><span class="sr-only">Weakness: </span>${selected.weakness}</p>`;
 }
 async function unlockAudio(): Promise<void> {
   try { await audio.unlock() } catch (error) {
@@ -138,8 +136,19 @@ async function syncMusic(resume = false): Promise<void> {
     console.warn('Unable to play the instrumental track:', error);
   }
 }
+let savedTimer = 0;
+const SAVED_FLASH_MS = 1500;
+function showSaved(names: string[]): void {
+  const toast = element('saved-toast');
+  toast.textContent = `${names.join(' & ')} saved!`;
+  toast.hidden = false;
+  toast.classList.remove('flash');
+  void toast.offsetWidth;
+  toast.classList.add('flash');
+  clearTimeout(savedTimer);
+  savedTimer = window.setTimeout(() => { toast.hidden = true }, 1900);
+}
 function startGame(): void {
-  runSeed = element<HTMLInputElement>('seed').value.trim() || 'seaside-encore';
   void unlockAudio();
   closeOverlay(false);
   element('member-label').textContent = `${selected.name} · ${selected.role.split(' · ')[0]}`;
@@ -152,6 +161,7 @@ function startGame(): void {
     state: updateUI,
     frame: positionTargets,
     message: setMessage,
+    saved: showSaved,
     complete: showComplete,
     expired: showExpired,
   });
@@ -166,7 +176,7 @@ function startGame(): void {
 }
 function updateUI(next: SceneState): void {
   if (selectionOpen) return;
-  if (!overlayOpen) button('pause').disabled = false;
+  if (!overlayOpen && !completeTimer) button('pause').disabled = false;
   const level = LEVELS[next.level - 1];
   const levelHtml = `${level.name} <small>Level ${next.level} / 5</small>`;
   if (element('level-label').innerHTML !== levelHtml) element('level-label').innerHTML = levelHtml;
@@ -191,7 +201,7 @@ function updateUI(next: SceneState): void {
 }
 function renderTargets(next: SceneState): void {
   const root = element('targets');
-  const visible = next.branches.filter(b => b.y - next.cameraTop >= 15 && b.y - next.cameraTop <= HEIGHT - 15);
+  const visible = next.branches.filter(b => b.y - next.cameraTop >= 15 && b.y - next.cameraTop <= next.viewportHeight - 15);
   const ids = new Set(visible.map(b => b.id));
   for (const [id, target] of targets) if (!ids.has(id)) {
     target.button.remove();
@@ -212,10 +222,10 @@ function renderTargets(next: SceneState): void {
     b.disabled = next.busy || next.grip;
   }
 }
-function positionTargets(cameraTop: number, sway: number, treeTop: number): void {
+function positionTargets(cameraTop: number, sway: number, treeTop: number, viewportHeight: number): void {
   for (const { button: b, branch } of targets.values()) {
     b.style.left = `${(branch.x + sway * swayAtHeight(branch.y, treeTop)) / WIDTH * 100}%`;
-    b.style.top = `${(branch.y - cameraTop) / HEIGHT * 100}%`;
+    b.style.top = `${(branch.y - cameraTop) / viewportHeight * 100}%`;
   }
 }
 function showComplete(level: number, score: number, bonus: number): void {
@@ -233,14 +243,19 @@ function showComplete(level: number, score: number, bonus: number): void {
     element('best-line').title = storageUnavailable ? 'High score for this session' : 'High score on this device';
   }
   const final = level === 5;
-  openOverlay(`<div class="dialog completion"><div class="celebration-cats">${catIcon}${catIcon}${catIcon}</div>
-    <p class="soft-label">${final ? 'The whole crew is home' : `Level ${level} complete`}</p>
+  button('pause').disabled = true;
+  // Let the "<name> saved!" flash play over the tree before the dialog covers it.
+  completeTimer = window.setTimeout(() => openComplete(level, score, bonus, newBest, final), SAVED_FLASH_MS);
+}
+let completeTimer = 0;
+function openComplete(level: number, score: number, bonus: number, newBest: boolean, final: boolean): void {
+  completeTimer = 0;
+  openOverlay(`<div class="dialog completion"><div class="celebration-cats" role="img" aria-label="${level} ${level === 1 ? 'cat' : 'cats'} saved">${catIcon.repeat(level)}</div>
     <h2>${final ? 'A purrfect encore.' : 'Safe & sound.'}</h2>
     <p>${final ? `${selected.name} saved Hobbs, Calvin, Cassie, Andie and Ed Sheeran. Take a bow!` : `${CAT_NAMES.slice(0, level).join(', ')} ${level === 1 ? 'is' : 'are'} safe. ${LEVELS[level].subtitle}`}</p>
     <div class="result-score"><strong>${score.toLocaleString()} pts</strong><span>+${bonus.toLocaleString()} time bonus${newBest ? ' · New best' : ''}</span></div>
     <button id="continue" class="primary-button">${final ? 'Play another encore' : `Next: ${LEVELS[level].name}`}</button>
-    <span class="seed-stamp"></span>${storageUnavailable ? '<p class="storage-note">Browser storage is unavailable. This high score may reset on reload.</p>' : ''}</div>`);
-  element('overlay').querySelector('.seed-stamp')!.textContent = `Tree seed: ${runSeed}`;
+    ${storageUnavailable ? '<p class="storage-note">Browser storage is unavailable. This high score may reset on reload.</p>' : ''}</div>`);
   button('continue').addEventListener('click', () => {
     if (final) showSelection();
     else { closeOverlay(); scene?.startLevel(level + 1) }
@@ -252,16 +267,15 @@ function showExpired(): void {
   const level = scene.level;
   setMessage('Time ran out. Your score from cleared levels is safe.');
   openOverlay(`<div class="dialog completion"><h2>Time’s up.</h2>
-    <p>Start this climb again from the ground. Your points from cleared levels stay banked.</p>
     <button id="retry" class="primary-button">Retry level ${level}</button></div>`);
   button('retry').addEventListener('click', () => { closeOverlay(); scene?.startLevel(level) });
   button('retry').focus();
 }
 function showPause(): void {
-  if (!scene?.tree || overlayOpen) return;
-  openOverlay(`<div class="dialog"><p class="soft-label">Take a breather</p><h2>Still on the branch.</h2><p>Your climb is paused. The cats can wait a moment.</p>
+  if (!scene?.tree || overlayOpen || completeTimer) return;
+  openOverlay(`<div class="dialog"><h2>Paused</h2>
     <button id="resume" class="primary-button">Keep climbing</button><button id="restart" class="secondary-button">Restart this level</button>
-    <button id="change" class="text-button">Choose another brother</button></div>`);
+    <button id="change" class="text-button">Choose another member</button></div>`);
   button('resume').addEventListener('click', () => { closeOverlay(); button('pause').focus() });
   button('restart').addEventListener('click', () => { closeOverlay(); scene?.startLevel(scene.level) });
   button('change').addEventListener('click', showSelection);

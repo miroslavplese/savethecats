@@ -3,11 +3,11 @@ import { type Member, type Point, solveIK } from './model';
 
 const ink = 0x343f43;
 const skin = 0xefbc99;
-export function drawMember(g: Phaser.GameObjects.Graphics, member: Member, foot: Point, hand?: Point, time = 0): number {
+export function drawMember(g: Phaser.GameObjects.Graphics, member: Member, foot: Point, hand?: Point, time = 0, extension = 0): number {
   const s = member.height;
   const x = foot.x;
   const y = foot.y;
-  const body = { x, y: y - 39 * s };
+  const body = { x, y: y - (39 + 12 * extension) * s };
   const leftShoulder = { x: x - 12 * s, y: body.y - 16 * s };
   const rightShoulder = { x: x + 12 * s, y: body.y - 16 * s };
   const leftHand = hand ?? { x: x - 23 * s, y: y - 19 * s + Math.sin(time) * 2 };

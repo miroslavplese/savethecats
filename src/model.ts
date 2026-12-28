@@ -12,7 +12,7 @@ export interface Member {
   height: number;
 }
 export const MEMBERS: Member[] = [
-  { id: 'ethan', name: 'Ethan', role: 'Bass · Skateboarder', description: 'Short, fluffy brown hair and brown eyes. The smallest brother.',
+  { id: 'ethan', name: 'Ethan', role: 'Bass · Skateboarder', description: 'Short, fluffy brown hair and brown eyes. The smallest member.',
     strength: 'The fastest climber. Light enough for thinner branches.', weakness: 'His fans shake the tree once or twice each level.',
     color: '#749bb7', speed: 1.35, weight: 0.7, height: 0.88 },
   { id: 'mason', name: 'Mason', role: 'Vocals · Rhythm guitar', description: 'Fluffy dark-brown hair, brown eyes, a sage shirt and a skater spirit.',
@@ -28,7 +28,7 @@ export const MEMBERS: Member[] = [
 export const CAT_NAMES = ['Hobbs', 'Calvin', 'Cassie', 'Andie', 'Ed Sheeran'];
 export const LEVELS = [
   { name: 'A little help', subtitle: 'One little tabby. One very big tree.', weather: 'clear', seconds: 65 },
-  { name: 'Against the wind', subtitle: 'Two brothers are hiding in the leaves.', weather: 'wind', seconds: 95 },
+  { name: 'Against the wind', subtitle: 'Two cats are hiding in the leaves.', weather: 'wind', seconds: 95 },
   { name: 'Rain check', subtitle: 'Three cats. Slippery bark. Steady hands.', weather: 'rain', seconds: 125 },
   { name: 'Nut a good time', subtitle: 'Four cats, and some territorial squirrels.', weather: 'squirrels', seconds: 150 },
   { name: 'The final encore', subtitle: 'Five cats. One wild thunderstorm.', weather: 'storm', seconds: 185 },

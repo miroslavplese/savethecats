@@ -1,4 +1,4 @@
-import { HEIGHT, WIDTH, seededRandom } from './model';
+import { WIDTH, seededRandom } from './model';
 import { easeToward, type HazardKind } from './tree-motion';
 
 type Brush = CanvasRenderingContext2D;
@@ -66,7 +66,7 @@ export class WeatherMotion {
   rainTravel = 0;
 
   step(kind: HazardKind | undefined, dt: number): void {
-    this.gust = easeToward(this.gust, Number(kind === 'wind' || kind === 'storm' || kind === 'fans'), dt, 3.1);
+    this.gust = easeToward(this.gust, Number(kind === 'wind' || kind === 'storm'), dt, 3.1);
     this.downpour = easeToward(this.downpour, Number(kind === 'storm' || kind === 'rain'), dt, 3.1);
     this.fans = easeToward(this.fans, Number(kind === 'fans'), dt, 4);
     this.squirrel = easeToward(this.squirrel, Number(kind === 'squirrel'), dt, 7);
@@ -76,17 +76,18 @@ export class WeatherMotion {
 }
 
 export function drawWeather(c: Brush, level: number, clock: number, weather: WeatherMotion, flash: number, reduced: boolean): void {
+  const height = c.canvas.height;
   const { gust, downpour, fans, squirrel } = weather;
   const rain = level === 3 || level === 5;
   const time = reduced ? 0 : clock;
   const alert = Math.max(fans, squirrel);
   if (gust || rain || alert) {
     c.save();
-    const vignette = c.createRadialGradient(WIDTH / 2, HEIGHT / 2, 110, WIDTH / 2, HEIGHT / 2, 405);
+    const vignette = c.createRadialGradient(WIDTH / 2, height / 2, 110, WIDTH / 2, height / 2, 405);
     vignette.addColorStop(0, '#24243800');
     vignette.addColorStop(1, vignetteColor(level, alert));
     c.globalAlpha = Math.max(alert, gust, rain ? .75 : 0);
-    c.fillStyle = vignette; c.fillRect(0, 0, WIDTH, HEIGHT);
+    c.fillStyle = vignette; c.fillRect(0, 0, WIDTH, height);
     c.restore();
   }
   if (rain) {
@@ -94,7 +95,7 @@ export function drawWeather(c: Brush, level: number, clock: number, weather: Wea
     const travel = reduced ? 0 : weather.rainTravel;
     for (let i = 0; i < (reduced ? 30 : 140); i++) {
       const x = (i * 131 + travel * (90 + i % 5 * 12)) % (WIDTH + 67) - 20;
-      const y = (i * 83 + travel * (330 + i % 6 * 44)) % (HEIGHT + 70) - 40;
+      const y = (i * 83 + travel * (330 + i % 6 * 44)) % (height + 70) - 40;
       const depth = i % 5;
       line(c, x, y, x - (15 + depth * 3) * force, y + 18 + depth * 7,
         depth > 2 ? '#e9f7f491' : '#a0c9d36b', .65 + depth * .37);
@@ -105,7 +106,7 @@ export function drawWeather(c: Brush, level: number, clock: number, weather: Wea
     for (let i = 0; i < 25; i++) {
       c.globalAlpha = i < 10 && (level === 2 || level === 5) ? .48 + .52 * gust : gust;
       const x = (i * 129 + (reduced ? 0 : weather.windTravel)) % (WIDTH + 200) - 140;
-      const y = (i * 113 + time * 39) % HEIGHT;
+      const y = (i * 113 + time * 39) % height;
       c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + 45, y + 4, x + 105 + i % 5 * 12, y - 27);
       c.strokeStyle = '#f9f3d98f'; c.lineWidth = 1 + i % 4 * .52; c.stroke();
       if (gust && i % 2 === 0) {
@@ -118,7 +119,7 @@ export function drawWeather(c: Brush, level: number, clock: number, weather: Wea
   if (flash >= 0 && flash < .62) {
     const alpha = Math.max(0, 1 - flash / .62);
     c.save(); c.globalAlpha = alpha;
-    c.fillStyle = reduced ? '#baccff16' : '#d5ddff42'; c.fillRect(0, 0, WIDTH, HEIGHT);
+    c.fillStyle = reduced ? '#baccff16' : '#d5ddff42'; c.fillRect(0, 0, WIDTH, height);
     const bolt = new Path2D('M319-5 281 73 317 63 268 143 288 86 257 97 292-5Z');
     c.shadowColor = '#a2b7ff'; c.shadowBlur = 21; c.fillStyle = '#fff3d8'; c.fill(bolt);
     fill(c, 'M299 55 352 79 371 109 346 86 291 62Z M291 82 245 108 222 102 249 101 289 73Z', '#f2ddff');

@@ -42,6 +42,7 @@ export class CanopyArt {
   private readonly backdrop: HTMLCanvasElement;
   private readonly branches: HTMLCanvasElement[];
   private readonly covers: HTMLCanvasElement[];
+  private readonly roots: number[];
 
   constructor(tree: Tree, level: number, seed: string) {
     this.backdrop = surface(WIDTH, HEIGHT);
@@ -54,6 +55,12 @@ export class CanopyArt {
     glow.addColorStop(0, level === 5 ? '#b8abcb64' : '#fff2bead'); glow.addColorStop(1, '#fff2be00');
     c.fillStyle = glow; c.fillRect(0, 0, WIDTH, HEIGHT);
     const random = seededRandom(`${seed}:${level}:illustration`);
+    const rootRandom = seededRandom(`${seed}:${level}:branch-roots`);
+    this.roots = tree.branches.map(b => {
+      const depth = (b.y - tree.top) / (GROUND - tree.top);
+      // Roots stay on the branch's own side of the trunk's center line.
+      return (5 + 35 * Math.max(0, Math.min(1, depth)) ** .65) * (.15 + rootRandom() * .75);
+    });
     this.branches = tree.branches.map(b => this.branch(b, random));
     this.covers = Array.from({ length: 5 }, () => {
       const cover = surface(120, 75);
@@ -66,10 +73,12 @@ export class CanopyArt {
   private branch(b: Branch, random: () => number): HTMLCanvasElement {
     const canvas = surface(276, 166);
     const c = canvas.getContext('2d')!;
-    const anchor = b.side * (b.x - trunk(b.y));
-    const startX = 33, startY = 115, endX = startX + b.length;
+    const startX = 33 + this.roots[b.id], startY = 115;
+    const anchor = b.side * (b.x - trunk(b.y)) - this.roots[b.id];
+    const length = b.length - this.roots[b.id];
+    const endX = startX + length;
     const rise = 24 + random() * 25;
-    const rootY = startY + rise * (anchor / b.length) ** .82;
+    const rootY = startY + rise * Math.max(0, anchor / length) ** .82;
     const tipY = rootY - rise;
     const width = b.strength * 15;
     const wood = c.createLinearGradient(0, rootY + 12, endX / 2, tipY - 8);
@@ -78,36 +87,39 @@ export class CanopyArt {
       paint(c, `M${a} ${y - thick / 2} Q${(a + x) / 2} ${y - 12} ${x} ${v} Q${(a + x) / 2} ${y + 1} ${a} ${y + thick / 2}Z`, wood, ink, 1.5);
     for (let i = 0; i < (b.safe ? 4 : 3); i++) {
       const at = (i + 1) / (b.safe ? 4.7 : 3.7);
-      const x = startX + at * b.length;
+      const x = startX + at * length;
       const y = rootY - rise * at ** .82;
       const tx = x + 14 + random() * 34, ty = y - 27 - random() * 39;
       limb(x, y, tx, ty, 6.5 - i * .8);
       limb(tx - 8, ty + 11, tx - 24 + random() * 16, ty - 9, 3.3);
       cluster(c, tx + 3, ty - 5, 12 + random() * 14, random);
     }
-    paint(c, `M${startX - 17} ${rootY - width * .68} Q${startX + 30} ${rootY - width * .35} ${startX + anchor} ${startY - 1} Q${endX - 32} ${tipY + 3} ${endX} ${tipY} L${endX - 11} ${tipY + 9} Q${startX + anchor + 4} ${startY + width * .47} ${startX - 13} ${rootY + width * .67}Z`,
+    // Only a short flare: reaching further back would paint wood over the bark to the center line.
+    const back = Math.min(5, this.roots[b.id] * .25);
+    paint(c, `M${startX - back} ${rootY - width * .68} Q${startX + 30} ${rootY - width * .35} ${startX + anchor} ${startY - 1} Q${endX - 32} ${tipY + 3} ${endX} ${tipY} L${endX - 11} ${tipY + 9} Q${startX + anchor + 4} ${startY + width * .47} ${startX - back} ${rootY + width * .67}Q${startX - back - width * .55} ${rootY} ${startX - back} ${rootY - width * .68}Z`,
       wood, ink, 1.7);
     c.strokeStyle = '#e0a46c81'; c.lineWidth = 1.6;
-    c.beginPath(); c.moveTo(startX - 8, rootY - width * .24); c.quadraticCurveTo(startX + anchor, startY + 3, endX - 9, tipY + 3); c.stroke();
+    c.beginPath(); c.moveTo(startX - back / 2, rootY - width * .24); c.quadraticCurveTo(startX + anchor, startY + 3, endX - 9, tipY + 3); c.stroke();
     ellipse(c, startX + anchor * .62, rootY - rise * .24, 4, 1.7, '#4d343655', -.26);
     cluster(c, endX - 4, tipY - 9, 19 + random() * 9, random);
     return canvas;
   }
 
   draw(c: Brush, tree: Tree, top: number, clock: number, sway: number, storm: number): void {
-    c.drawImage(this.backdrop, 0, 0);
+    const height = c.canvas.height;
+    c.drawImage(this.backdrop, 0, 0, WIDTH, height);
     const y = (world: number) => world - top;
     for (let i = 0; i < 13; i++) {
       const cx = ((i * 137 + clock * (storm ? 26 : 4)) % 620) - 100;
-      const cy = ((i * 113 - top * .17) % 775) - 34;
+      const cy = ((i * 113 - top * .17) % (height + 75)) - 34;
       ellipse(c, cx, cy, 77 + i % 4 * 29, 9 + i % 3 * 12, storm ? '#303b56ab' : '#f6ebcc80', -.08);
       ellipse(c, cx - 18, cy - 12, 48 + i % 3 * 12, 12, storm ? '#47516c9e' : '#f3ece089', -.10);
     }
     const horizon = y(474);
-    if (horizon < HEIGHT) {
+    if (horizon < height) {
       const ocean = c.createLinearGradient(0, horizon, 0, y(GROUND));
       ocean.addColorStop(0, storm ? '#304459' : '#38647b'); ocean.addColorStop(1, storm ? '#75918b' : '#96baac');
-      c.fillStyle = ocean; c.fillRect(0, horizon, WIDTH, HEIGHT - horizon);
+      c.fillStyle = ocean; c.fillRect(0, horizon, WIDTH, height - horizon);
       paint(c, `M0 ${horizon + 2} Q22 ${horizon - 29} 65 ${horizon - 15} L132 ${horizon + 10} L0 ${horizon + 16}Z`, storm ? '#48566a' : '#577e7e');
       for (let i = 0; i < 46; i++) {
         const x = (i * 73 + clock * (7 + i % 6)) % 525 - 58;
@@ -115,7 +127,7 @@ export class CanopyArt {
         c.strokeStyle = ['#d4e8cd86', '#f8ebc891', '#254f6359'][i % 3]; c.lineWidth = 1 + i % 5 * .45;
         c.beginPath(); c.moveTo(x, yy); c.quadraticCurveTo(x + 16, yy - 3, x + 28 + i % 5 * 11, yy); c.stroke();
       }
-      paint(c, `M0 ${y(639)} Q96 ${y(610)} 211 ${y(631)} Q332 ${y(642)} 420 ${y(613)} V${HEIGHT + 15} H0Z`, storm ? '#7a786a' : '#c2a779');
+      paint(c, `M0 ${y(639)} Q96 ${y(610)} 211 ${y(631)} Q332 ${y(642)} 420 ${y(613)} V${height + 15} H0Z`, storm ? '#7a786a' : '#c2a779');
       ellipse(c, 218, y(656), 149, 27, '#524b426b');
       for (let i = 0; i < 34; i++) ellipse(c, (i * 61) % WIDTH, y(640 + (i * 11) % 64), 3 + i % 7, 2 + i % 3, i % 2 ? '#756750' : '#e0c697', -.17);
       paint(c, `M171 ${y(577)} Q175 ${y(625)} 133 ${y(648)} L73 ${y(671)} Q121 ${y(663)} 159 ${y(658)} L208 ${y(679)} L247 ${y(660)} 314 ${y(677)} Q249 ${y(636)} 246 ${y(594)}Z`, '#715049', ink, 2.4);
@@ -129,7 +141,7 @@ export class CanopyArt {
     };
     c.beginPath();
     const start = Math.max(tree.top, top - 20);
-    const end = Math.min(GROUND + 24, top + HEIGHT + 20);
+    const end = Math.min(GROUND + 24, top + height + 20);
     c.moveTo(spine(start, -1), y(start));
     for (let row = start; row < end; row += 12) c.lineTo(spine(row, -1), y(row));
     for (let row = end; row > start; row -= 12) c.lineTo(spine(row, 1), y(row));
@@ -145,10 +157,13 @@ export class CanopyArt {
     }
     for (const b of tree.branches) {
       const by = y(b.y);
-      if (by < -55 || by > HEIGHT + 135) continue;
+      if (by < -55 || by > height + 135) continue;
       c.save();
       c.transform(b.side, 0, (shift(b.y + 1) - shift(b.y - 1)) / 2, 1, trunk(b.y) + shift(b.y), by);
-      if (b.broken) paint(c, 'M-13 2 42-5 35 1 47 7 37 9 43 15-12 17Z', '#8d674b', ink, 1.6);
+      if (b.broken) {
+        c.translate(this.roots[b.id], 0);
+        paint(c, 'M-13 2 42-5 35 1 47 7 37 9 43 15-12 17Z', '#8d674b', ink, 1.6);
+      }
       else c.drawImage(this.branches[b.id], -33, -115);
       c.restore();
     }

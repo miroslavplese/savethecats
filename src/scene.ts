@@ -5,7 +5,7 @@ import { CanopyArt, drawSquirrel } from './canopy';
 import { drawCrowd, drawWeather, WeatherMotion } from './events-art';
 import { characterSvg } from './portraits';
 import { CAT_POINTS, URGENT_SECONDS, levelScore } from './score';
-import { swayAtHeight, TreeMotion, type HazardKind } from './tree-motion';
+import { easeToward, swayAtHeight, TreeMotion, type HazardKind } from './tree-motion';
 import {
   CAT_NAMES, GROUND, HEIGHT, LEVELS, MEMBERS, WIDTH, canReach, electricityAvailable, generateTree,
   gripWindow, landingBranch, rescueOnBranch, seededRandom, singCatsCloser, willBreak,
@@ -18,6 +18,7 @@ export interface SceneState {
   level: number;
   rescued: number;
   cameraTop: number;
+  viewportHeight: number;
   player: Point;
   branches: Branch[];
   busy: boolean;
@@ -35,8 +36,9 @@ export interface SceneState {
 }
 export interface SceneCallbacks {
   state: (state: SceneState) => void;
-  frame: (cameraTop: number, sway: number, treeTop: number) => void;
+  frame: (cameraTop: number, sway: number, treeTop: number, viewportHeight: number) => void;
   message: (message: string) => void;
+  saved: (names: string[]) => void;
   complete: (level: number, score: number, bonus: number) => void;
   expired: () => void;
 }
@@ -56,7 +58,6 @@ export class RescueScene extends Phaser.Scene {
   private foreground!: Phaser.Textures.CanvasTexture;
   private canopy!: CanopyArt;
   private head!: Phaser.GameObjects.Image;
-  private labels: Phaser.GameObjects.Text[] = [];
   private movement?: Movement;
   private hazard?: Hazard;
   private random: () => number;
@@ -78,6 +79,8 @@ export class RescueScene extends Phaser.Scene {
   private seconds = 0;
   private bankedScore = 0;
   private sway = 0;
+  private gripPose = 0;
+  private gripSwing = 0;
   private motion = new TreeMotion();
   private weather = new WeatherMotion();
   private squirrelApproach = 1;
@@ -103,17 +106,35 @@ export class RescueScene extends Phaser.Scene {
     const layer = (key: string, depth: number) => {
       const texture = this.textures.createCanvas(key, WIDTH, HEIGHT);
       if (!texture) throw new Error(`Unable to create ${key} canvas.`);
-      this.add.image(0, 0, key).setOrigin(0).setDepth(depth);
+      const image = this.add.image(0, 0, key).setOrigin(0).setDepth(depth);
+      this.scale.on(Phaser.Scale.Events.RESIZE, (size: Phaser.Structs.Size) => {
+        texture.setSize(WIDTH, size.height);
+        image.setSizeToFrame().setOrigin(0);
+      });
       return texture;
     };
     this.landscape = layer('landscape', 0);
     this.graphics = this.add.graphics().setDepth(1);
     this.head = this.add.image(0, 0, `member-${this.member.id}`).setDepth(2);
     this.foreground = layer('foreground', 3);
-    for (let i = 0; i < 5; i++) this.labels.push(this.add.text(0, 0, '', {
-      fontFamily: 'Trebuchet MS, sans-serif', fontSize: '12px', color: '#34483e',
-      backgroundColor: '#f5fafce8', padding: { x: 6, y: 3 },
-    }).setOrigin(0.5, 1).setDepth(4));
+    const parent = this.scale.parent;
+    const fitViewport = () => {
+      const { width, height } = parent.getBoundingClientRect();
+      if (width <= 0 || height <= 0) return;
+      const logicalHeight = Math.max(1, Math.round(height / width * WIDTH));
+      if (this.scale.gameSize.height === logicalHeight) return;
+      this.scale.setGameSize(WIDTH, logicalHeight);
+      if (this.tree) {
+        this.cameraTop = this.desiredCameraTop();
+        this.draw();
+        this.publishState();
+        this.publishFrame();
+      }
+    };
+    const observer = new ResizeObserver(fitViewport);
+    observer.observe(parent);
+    this.events.once(Phaser.Scenes.Events.DESTROY, () => observer.disconnect());
+    fitViewport();
     this.startLevel(1);
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
       if (this.paused) return;
@@ -139,11 +160,13 @@ export class RescueScene extends Phaser.Scene {
     this.canopy = new CanopyArt(this.tree, level, this.seed);
     this.random = seededRandom(`${this.seed}:events:${level}`);
     this.player = { x: WIDTH / 2, y: GROUND };
-    this.cameraTop = 0;
+    this.cameraTop = this.groundCameraTop();
     this.clock = 0;
     this.stateClock = 0;
     this.seconds = LEVELS[level - 1].seconds;
     this.sway = 0;
+    this.gripPose = 0;
+    this.gripSwing = 0;
     this.motion = new TreeMotion();
     this.weather = new WeatherMotion();
     this.squirrelApproach = 1;
@@ -171,7 +194,7 @@ export class RescueScene extends Phaser.Scene {
     this.callbacks.message(level < 3 ? 'Land on a cat’s branch to rescue it. Thick branches hold.' : 'Some cats are under leaves. Follow the meows and watch for rustling.');
     this.publishState();
     this.draw();
-    this.callbacks.frame(this.cameraTop, this.sway, this.tree.top);
+    this.publishFrame();
   }
   reachable(): Branch[] {
     return this.tree.branches.filter(b => canReach(this.player, b)).sort((a, b) =>
@@ -192,7 +215,9 @@ export class RescueScene extends Phaser.Scene {
     if (!rescued.length) return;
     this.audio.rescue();
     this.effects = 0.9;
-    this.callbacks.message(`${rescued.map(c => CAT_NAMES[c.id]).join(' & ')} ${rescued.length === 1 ? 'is' : 'are'} safe! +${rescued.length * CAT_POINTS}`);
+    const names = rescued.map(c => CAT_NAMES[c.id]);
+    this.callbacks.saved(names);
+    this.callbacks.message(`${names.join(' & ')} saved! +${rescued.length * CAT_POINTS}`);
     if (this.tree.cats.every(c => c.rescued)) {
       this.finished = true;
       this.gripping = false;
@@ -299,7 +324,7 @@ export class RescueScene extends Phaser.Scene {
         }
       }
     }
-    const desired = Math.max(this.tree.top, Math.min(0, this.player.y - 490));
+    const desired = this.desiredCameraTop();
     this.cameraTop = Phaser.Math.Linear(this.cameraTop, desired, Math.min(1, dt * 5));
     if (!this.paused || this.finished) {
       this.sway = this.motion.step(this.hazard?.kind, dt);
@@ -307,10 +332,25 @@ export class RescueScene extends Phaser.Scene {
       if (this.hazard?.kind === 'squirrel') this.squirrelApproach = Math.max(0, 1 - this.hazard.elapsed / this.hazard.warning);
     }
     if (this.reducedMotion.matches) this.sway = 0;
+    if (!this.paused) {
+      const hanging = this.gripping && this.player.y < GROUND;
+      this.gripPose = this.movement ? 0 : easeToward(this.gripPose, Number(hanging), dt, 12);
+      const deflection = this.sway * swayAtHeight(this.player.y, this.tree.top);
+      this.gripSwing = easeToward(this.gripSwing, Phaser.Math.Clamp(this.sway * .012 + deflection * .012, -.62, .62), dt, 13);
+    }
     this.draw();
     this.stateClock += dt;
     if (this.stateClock >= 0.08) { this.stateClock = 0; this.publishState() }
-    this.callbacks.frame(this.cameraTop, this.sway, this.tree.top);
+    this.publishFrame();
+  }
+  private groundCameraTop(): number {
+    return GROUND + 60 - this.landscape.height;
+  }
+  private desiredCameraTop(): number {
+    return Math.max(this.tree.top, Math.min(this.groundCameraTop(), this.player.y - this.landscape.height * .7));
+  }
+  private publishFrame(): void {
+    this.callbacks.frame(this.cameraTop, this.sway, this.tree.top, this.landscape.height);
   }
   private updateMovement(dt: number): void {
     const movement = this.movement;
@@ -373,7 +413,7 @@ export class RescueScene extends Phaser.Scene {
         : this.member.id === 'ethan' ? 'Light & speedy' : 'Strong grip';
     this.callbacks.state({
       level: this.level, rescued: this.tree.cats.filter(c => c.rescued).length,
-      cameraTop: this.cameraTop, player: { ...this.player },
+      cameraTop: this.cameraTop, viewportHeight: this.landscape.height, player: { ...this.player },
       branches: this.reachable(), busy: !!this.movement || this.stunned > 0 || this.finished,
       grip: this.gripping, stamina: this.stamina,
       hazard: h ? hazardNames[h.kind] : '', warningProgress: h ? Math.min(1, h.elapsed / h.warning) : 0,
@@ -390,47 +430,55 @@ export class RescueScene extends Phaser.Scene {
   private draw(): void {
     const g = this.graphics;
     const fg = this.foreground.context;
+    const height = this.foreground.height;
     const t = this.clock;
     const y = (world: number) => world - this.cameraTop;
     const h = this.hazard;
     const reduced = this.reducedMotion.matches;
     const impact = h?.kind === 'storm' ? h.elapsed - h.warning : -1;
     this.canopy.draw(this.landscape.context, this.tree, this.cameraTop, reduced ? 0 : t, this.sway, this.level === 5 ? 1 : 0);
-    fg.clearRect(0, 0, WIDTH, HEIGHT);
+    fg.clearRect(0, 0, WIDTH, height);
     g.clear();
     if (!this.movement && !this.gripping && this.stunned <= 0 && !this.finished) for (const b of this.reachable()) {
       const bx = this.swayedX(b), by = y(b.y);
       g.fillStyle(0x203740, .84); g.fillCircle(bx, by, 15);
       g.lineStyle(1.7, b.safe ? 0xf6e8a4 : 0xf1a977, .94); g.strokeCircle(bx, by, 15);
     }
-    for (let i = 0; i < this.tree.cats.length; i++) {
-      const c = this.tree.cats[i];
+    for (const c of this.tree.cats) {
       const b = this.tree.branches[c.branchId];
-      const label = this.labels[i];
       const cy = y(b.y);
       const cx = this.swayedX(b);
-      if (!c.rescued && cy > -50 && cy < HEIGHT + 55) {
+      if (!c.rescued && cy > -50 && cy < height + 55) {
         const calling = c.id === this.meowCat && this.meowVisible > 0;
-        const distance = Math.abs(this.player.y - b.y);
         drawCat(g, c.id, cx, cy - 6, reduced ? 0 : t);
         if (c.concealed) this.canopy.cover(fg, c.id, cx, cy, calling && !reduced ? Math.sin(t * 29) * 7 : 0);
-        label.setVisible(!c.concealed || calling && distance < 330)
-          .setPosition(cx, cy - 62).setText(calling ? c.concealed ? '…mew!' : `${CAT_NAMES[c.id]} · meow!` : CAT_NAMES[c.id]);
-      } else label.setVisible(false);
+      }
     }
-    for (let i = this.tree.cats.length; i < this.labels.length; i++) this.labels[i].setVisible(false);
-    const foot = { x: this.swayedX(this.player), y: y(this.player.y) };
+    const anchor = { x: this.swayedX(this.player), y: y(this.player.y) };
+    const scale = this.member.height;
+    const foot = { x: anchor.x, y: anchor.y + this.gripPose * 90 * scale };
+    const swing = reduced ? 0 : this.gripSwing * this.gripPose;
+    let extension = this.gripPose * .55;
     let hand: Point | undefined;
     if (this.movement && !this.movement.fall) {
       const m = this.movement;
-      const p = Math.min(1, m.elapsed / m.duration * 2.5);
+      const progress = Math.min(1, m.elapsed / m.duration);
+      const p = Math.min(1, progress * 2.5);
+      extension = Math.sin(progress * Math.PI);
       const reach = { x: Phaser.Math.Linear(m.from.x - 23, m.target.x, p), y: Phaser.Math.Linear(m.from.y - 26, m.target.y, p) };
       hand = { x: this.swayedX(reach), y: y(reach.y) };
-    } else if (this.gripping) hand = { x: foot.x - 12, y: foot.y - 36 };
-    const headY = drawMember(g, this.member, foot, hand, reduced ? 0 : t);
+    } else if (this.gripping || this.gripPose > 0) {
+      hand = { x: anchor.x - 12 * (1 - this.gripPose), y: anchor.y - 36 * (1 - this.gripPose) };
+    }
+    if (swing) {
+      g.save(); g.translateCanvas(anchor.x, anchor.y); g.rotateCanvas(swing); g.translateCanvas(-anchor.x, -anchor.y);
+    }
+    const headY = drawMember(g, this.member, foot, hand, reduced ? 0 : t, extension);
+    if (swing) g.restore();
     this.head.setTexture(this.glasses > 0 ? 'member-no-glasses' : `member-${this.member.id}`)
-      .setPosition(foot.x, headY).setDisplaySize(46 * this.member.height, 51 * this.member.height)
-      .setRotation(reduced ? 0 : this.movement?.fall ? Math.sin(t * 17) * .22 : (foot.x - this.player.x) * .004);
+      .setPosition(anchor.x - Math.sin(swing) * (headY - anchor.y), anchor.y + Math.cos(swing) * (headY - anchor.y))
+      .setDisplaySize(46 * scale, 51 * scale)
+      .setRotation(reduced ? 0 : this.movement?.fall ? Math.sin(t * 17) * .22 : swing);
     if (this.stunned > 0) {
       g.fillStyle(0xffdc87);
       for (let i = 0; i < 3; i++) g.fillCircle(foot.x + Math.cos(t * 4 + i * 2.1) * 26, foot.y - 100 + Math.sin(t * 4 + i * 2.1) * 7, 3);
@@ -459,10 +507,10 @@ export class RescueScene extends Phaser.Scene {
     if (this.weather.fans) {
       fg.save();
       fg.globalAlpha = this.weather.fans;
-      if (y(GROUND) < HEIGHT + 55) drawCrowd(fg, y(GROUND), t, reduced);
+      if (y(GROUND) < height + 55) drawCrowd(fg, y(GROUND), t, reduced);
       else {
-        fg.fillStyle = '#302638'; fg.fillRect(0, HEIGHT - 57, WIDTH, 57);
-        fg.translate(30, HEIGHT - 8); fg.scale(.85, .76);
+        fg.fillStyle = '#302638'; fg.fillRect(0, height - 57, WIDTH, 57);
+        fg.translate(30, height - 8); fg.scale(.85, .76);
         drawCrowd(fg, 0, t, reduced);
       }
       fg.restore();
