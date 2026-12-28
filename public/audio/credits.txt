@@ -1,0 +1,24 @@
+Audio credits — Trueblood: Save the cats
+
+Kerzoven, "Cat Purr & Meow" (CC0 1.0)
+https://opengameart.org/content/cat-purr-meow
+meow.mp3, soft-meow.mp3, safe.mp3 — transcoded from WAV; purr played as an excerpt.
+
+nene, "Unchained Destiny [Rock]" (CC0 1.0)
+https://opengameart.org/content/unchained-destiny-rock
+music.mp3 — loop transcoded from WAV; not a Trueblood recording.
+
+alxl, "Rain on Window Loop" (CC0 1.0 option)
+https://opengameart.org/content/rain-on-window-loop
+rain.mp3 — transcoded from WAV.
+
+rubberduck, "100 CC0 SFX #2" (CC0 1.0)
+https://opengameart.org/content/100-cc0-sfx-2
+climb.mp3, crack.mp3, squirrel.mp3, wind.mp3, thunder.mp3, urgent.mp3, power.mp3 — selected clips transcoded from Ogg Vorbis.
+
+Gregor Quendel, "Free Crowd Cheering Sounds" (CC BY 4.0)
+https://opengameart.org/content/free-crowd-cheering-sounds
+crowd.mp3 — "04 - Strong cheering - II - Short", re-encoded at a lower bitrate for web playback.
+
+CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/
+CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
