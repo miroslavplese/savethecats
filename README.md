@@ -2,6 +2,8 @@
 
 An unofficial, fan-made browser game built with **Phaser 3**, TypeScript and Vite. Original vector-style characters, cats and scenery are drawn in code. No band photographs or recordings are distributed.
 
+[Play Trueblood: Save the cats](https://miroslavplese.github.io/savethecats/)
+
 ## Play locally
 
 Requires Node.js 22.12+ (or 20.19+) and npm.
@@ -46,3 +48,5 @@ npm run test:browser
 Unit tests cover seeded reachability, branch penalties, rescues, scoring, powers and inverse kinematics. Browser tests exercise mobile controls, the countdown, automatic rescues, all five levels, and high-score persistence.
 
 `npm run build` creates a static `dist` directory. Serve it over HTTP(S); no backend, account, or Microsoft connection is needed. Vite uses relative production asset paths for deployment under a subdirectory.
+
+Pushes to `main` run the unit tests and publish `dist` to GitHub Pages through GitHub Actions.
